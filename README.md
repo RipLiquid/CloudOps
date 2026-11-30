@@ -25,6 +25,8 @@ The public account belongs to the `DemoUsers` Amazon Cognito group. Administrati
 
 ![CloudOps Dashboard](images/cloudops-dashboard.png)
 
+*Track open incidents, review their severity and status, and update records from the dashboard.*
+
 ## Architecture
 
 ```mermaid
