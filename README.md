@@ -77,43 +77,7 @@ Use `GET` and `POST` at `/api/incidents` to list and create incidents. Use `GET`
 
 # CI/CD Pipeline
 
-Every push to `main` automatically executes the CloudOps CI/CD pipeline.
-
-```text
-                    git push
-                        |
-            +-----------+-----------+
-            |                       |
-            v                       v
-      Backend Tests          Frontend Checks
-            |                 lint + build
-            +-----------+-----------+
-                        |
-              +---------+---------+
-              |                   |
-              v                   v
-       Deploy AWS Lambda    Deploy GitHub Pages
-              |
-              v
-       GitHub OIDC → AWS
-```
-
-The pipeline:
-
-1. Checks out the repository
-2. Configures Java 21
-3. Configures Node.js
-4. Runs backend tests
-5. Runs ESLint
-6. Builds the React frontend
-7. Builds the dedicated Lambda deployment JAR
-8. Authenticates to AWS using OIDC
-9. Deploys the Lambda function
-10. Waits for the Lambda update
-11. Verifies the Lambda deployment
-12. Builds the production React frontend
-13. Uploads the GitHub Pages artifact
-14. Deploys the frontend to GitHub Pages
+The [CI workflow](.github/workflows/ci.yml) runs backend tests, frontend linting, and a production build on pushes and pull requests targeting `main`. Successful pushes to `main` also deploy the Lambda JAR using OIDC and publish the React frontend to GitHub Pages.
 
 ---
 
