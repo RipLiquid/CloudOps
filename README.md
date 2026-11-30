@@ -10,16 +10,14 @@ It demonstrates full-stack development, serverless architecture, secure authenti
 
 ## Public Demo Access
 
-A public Amazon Cognito account is available for recruiters and portfolio reviewers who want to explore the deployed application.
+Use this shared Cognito demo account to explore the live application.
 
 ```text
 Username: cloudops-demo
 Password: CloudOpsDemo!2026
 ```
 
-The public account belongs to the `DemoUsers` Amazon Cognito group. Administrative identities are kept separately in the `Admins` group.
-
-> The demo environment is shared. Please do not enter sensitive or personal information.
+The account belongs to `DemoUsers`. Administrative access uses the separate `Admins` group. Use sample incidents and leave personal or sensitive details out of the demo.
 
 ## Dashboard
 
