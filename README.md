@@ -2,11 +2,7 @@
 
 [![CloudOps CI/CD](https://github.com/RipLiquid/CloudOps/actions/workflows/ci.yml/badge.svg)](https://github.com/RipLiquid/CloudOps/actions/workflows/ci.yml)
 
-**CloudOps** is a cloud-native incident management platform built with Java, Spring Boot, React, and AWS.
-
-It demonstrates full-stack development, serverless architecture, secure authentication, cloud persistence, containerization, automated testing, CI/CD, and secure GitHub-to-AWS deployment using OpenID Connect (OIDC).
-
-**Live Application:** https://ripliquid.github.io/CloudOps/
+Use CloudOps to create, assign, and track incidents from a web dashboard. [Open the live dashboard](https://ripliquid.github.io/CloudOps/).
 
 ## Public Demo Access
 
