@@ -83,42 +83,12 @@ The [CI workflow](.github/workflows/ci.yml) runs backend tests, frontend linting
 
 # Application Packaging
 
-CloudOps creates separate deployment artifacts for AWS Lambda and traditional Java execution.
+Run `.\mvnw.cmd clean package` from the repository root to build both JARs in `target/`.
 
-After running:
-
-```powershell
-.\mvnw.cmd clean package
-```
-
-Maven produces:
-
-```text
-cloudops-0.0.1-SNAPSHOT.jar
-cloudops-0.0.1-SNAPSHOT-lambda.jar
-```
-
-### Spring Boot JAR
-
-```text
-cloudops-0.0.1-SNAPSHOT.jar
-```
-
-The normal executable Spring Boot JAR includes the embedded web server and can be used for:
-
-- Local execution
-- Docker
-- Traditional Java hosting
-
-### Lambda JAR
-
-```text
-cloudops-0.0.1-SNAPSHOT-lambda.jar
-```
-
-The Lambda-specific shaded JAR is optimized for the AWS Lambda deployment and used automatically by GitHub Actions.
-
-This keeps the Docker runtime and serverless runtime independent from one another.
+| JAR | Where it runs |
+|---|---|
+| `cloudops-0.0.1-SNAPSHOT.jar` | Local Java, Docker, or a traditional server |
+| `cloudops-0.0.1-SNAPSHOT-lambda.jar` | AWS Lambda |
 
 ---
 
