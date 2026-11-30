@@ -62,15 +62,7 @@ Spring Boot runs through the AWS Serverless Java Container adapter. GitHub Actio
 
 ## REST API
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/incidents` | Retrieve all incidents |
-| `GET` | `/api/incidents/{id}` | Retrieve an incident by ID |
-| `POST` | `/api/incidents` | Create an incident |
-| `PUT` | `/api/incidents/{id}` | Update an existing incident |
-| `DELETE` | `/api/incidents/{id}` | Delete an incident |
-
-All deployed API routes require a valid Cognito JWT.
+Use `GET` and `POST` at `/api/incidents` to list and create incidents. Use `GET`, `PUT`, and `DELETE` at `/api/incidents/{id}` for individual records. Deployed routes require a Cognito JWT. See the [API guide](docs/api.md) for the request headers and an example response.
 
 ---
 
@@ -552,21 +544,6 @@ CloudWatch provides visibility into:
 - Runtime exceptions
 - Invocation duration
 - Function failures
-
----
-
-# Example Incident
-
-```json
-{
-  "id": "e6aaf449-2886-4571-8df8-b8fafca6c07f",
-  "title": "Authentication Service Failure",
-  "description": "Users are unable to authenticate.",
-  "severity": "CRITICAL",
-  "status": "OPEN",
-  "owner": "Operations Team"
-}
-```
 
 ---
 
