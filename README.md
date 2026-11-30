@@ -54,34 +54,9 @@ GitHub Actions authenticates to AWS through OIDC and receives temporary AWS cred
 
 ## Features
 
-- Secure authentication with Amazon Cognito
-- Public demo account for portfolio review
-- Cognito `Admins` and `DemoUsers` groups
-- JWT-protected REST API
-- Create incidents
-- View incidents
-- Update incidents
-- Delete incidents
-- UUID-based incident identifiers
-- Incident severity classification
-- Incident status tracking
-- Incident ownership
-- Dashboard statistics
-- Responsive React interface
-- DynamoDB cloud persistence
-- Serverless Java backend with AWS Lambda
-- API Gateway integration
-- CloudWatch logging
-- Input validation
-- Automated backend tests
-- Frontend linting and production builds
-- GitHub Actions CI/CD
-- Automated Lambda deployment
-- GitHub-to-AWS OIDC authentication
-- Automated GitHub Pages deployment
-- Restricted CORS configuration
-- Dockerized Spring Boot backend
-- Separate Docker and AWS Lambda deployment packages
+- Create, view, update, and delete incident records.
+- Track each incident's severity, status, and owner.
+- See incident counts and status in the dashboard.
 
 ---
 
