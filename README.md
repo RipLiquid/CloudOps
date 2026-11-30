@@ -19,6 +19,8 @@ The account belongs to `DemoUsers`. Administrative access uses the separate `Adm
 
 ![CloudOps Dashboard](images/cloudops-dashboard.png)
 
+*Track open incidents, review their severity and status, and update records from the dashboard.*
+
 ## Architecture
 
 ```mermaid
