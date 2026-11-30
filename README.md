@@ -138,97 +138,32 @@ CloudOps/
 
 # Local Development
 
-## Prerequisites
+1. Install Java 21 and Node.js 22 with npm. These match CI.
+2. From the repository root, start the backend in PowerShell.
 
-Install:
+   ```powershell
+   .\mvnw.cmd spring-boot:run
+   ```
 
-- Java 21
-- Node.js
-- npm
-- Docker
-- AWS CLI
+   The health endpoint is `http://localhost:8080/actuator/health`.
 
-Verify:
+3. Create `frontend/.env.local` with your Cognito and API settings. Use `http://localhost:8080` as the API URL when testing against the local backend.
 
-```powershell
-java --version
-node --version
-npm --version
-docker --version
-aws --version
-```
+   ```env
+   VITE_COGNITO_USER_POOL_ID=your-user-pool-id
+   VITE_COGNITO_CLIENT_ID=your-client-id
+   VITE_API_URL=your-api-gateway-url
+   ```
 
----
+4. In a second terminal, start the frontend and open `http://localhost:5173`.
 
-## Run the Backend
+   ```powershell
+   cd frontend
+   npm ci
+   npm run dev
+   ```
 
-From the project root:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-The local backend runs at:
-
-```text
-http://localhost:8080
-```
-
-Health endpoint:
-
-```text
-http://localhost:8080/actuator/health
-```
-
----
-
-## Run the Frontend
-
-Navigate to the frontend directory:
-
-```powershell
-cd frontend
-```
-
-Install dependencies:
-
-```powershell
-npm install
-```
-
-Start Vite:
-
-```powershell
-npm run dev
-```
-
-Open:
-
-```text
-http://localhost:5173
-```
-
----
-
-# Frontend Environment Configuration
-
-Create:
-
-```text
-frontend/.env.local
-```
-
-Add:
-
-```env
-VITE_COGNITO_USER_POOL_ID=your-user-pool-id
-VITE_COGNITO_CLIENT_ID=your-client-id
-VITE_API_URL=your-api-gateway-url
-```
-
-These values identify application resources and are not AWS access credentials.
-
-Passwords, JWTs, AWS access keys, secret access keys, and other sensitive credentials should never be committed to the repository.
+For incident operations, the local backend needs access to its configured DynamoDB table through the AWS credential chain. Keep credentials and JWTs out of Git.
 
 ---
 
