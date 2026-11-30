@@ -23,28 +23,9 @@ The account belongs to `DemoUsers`. Administrative access uses the separate `Adm
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    U[User] --> R[React Dashboard<br/>GitHub Pages]
-    R --> C[Amazon Cognito]
-    C -->|JWT| A[Amazon API Gateway]
-    A -->|JWT Validation| L[AWS Lambda]
-    L --> S[Spring Boot REST API]
-    S --> D[Amazon DynamoDB]
-    L --> W[Amazon CloudWatch]
+The React dashboard runs on GitHub Pages and signs users in through Amazon Cognito. API Gateway validates the JWT before forwarding incident requests to Spring Boot on AWS Lambda. The backend uses its IAM role to read and write DynamoDB and sends logs to CloudWatch.
 
-    G[GitHub Push] --> CI[GitHub Actions CI/CD]
-    CI --> T[Backend Tests<br/>Frontend Lint + Build]
-    T --> O[GitHub OIDC]
-    O --> L
-    CI --> P[GitHub Pages Deployment]
-```
-
-Users authenticate through Amazon Cognito and receive a short-lived JWT. API Gateway validates the token before requests reach the Lambda-hosted Spring Boot backend.
-
-The backend accesses DynamoDB through a least-privilege IAM execution role without storing permanent AWS access keys in application code.
-
-GitHub Actions authenticates to AWS through OIDC and receives temporary AWS credentials for automated Lambda deployment.
+Spring Boot runs through the AWS Serverless Java Container adapter. GitHub Actions packages and deploys the Lambda build using OIDC.
 
 ---
 
@@ -637,44 +618,6 @@ return HTTP 401. Pull requests validate without publishing. Relevant pushes to
 and `sha-<full commit SHA>` tags. Use the commit tag for a repeatable version.
 The initial published platform is `linux/amd64`; this package contains the backend
 only. The frontend remains available through the live application link above.
-
----
-
-# AWS Deployment
-
-The deployed backend follows this architecture:
-
-```text
-API Gateway
-    |
-    v
-AWS Lambda
-    |
-    v
-Spring Boot
-    |
-    v
-DynamoDB
-```
-
-Spring Boot runs inside AWS Lambda through the AWS Serverless Java Container adapter.
-
-The Lambda-specific deployment package is created using Maven Shade and deployed automatically through GitHub Actions.
-
----
-
-# Serverless Architecture
-
-CloudOps avoids maintaining dedicated production application servers.
-
-The serverless design provides:
-
-- Automatic scaling
-- Minimal infrastructure management
-- Stateless application execution
-- Cloud-native persistence
-- IAM-based service authentication
-- Usage-based cloud resource consumption
 
 ---
 
