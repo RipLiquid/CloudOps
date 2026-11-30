@@ -133,34 +133,14 @@ GitHub Actions authenticates to AWS through OIDC and receives temporary AWS cred
 
 ## Incident Model
 
-Each incident contains:
-
 | Field | Description |
 |---|---|
-| `id` | Automatically generated UUID |
+| `id` | Generated UUID |
 | `title` | Incident title |
-| `description` | Detailed incident description |
-| `severity` | Operational severity |
-| `status` | Current incident status |
-| `owner` | Person responsible for the incident |
-
-### Severity Levels
-
-```text
-LOW
-MEDIUM
-HIGH
-CRITICAL
-```
-
-### Incident Statuses
-
-```text
-OPEN
-INVESTIGATING
-RESOLVED
-CLOSED
-```
+| `description` | Incident details |
+| `severity` | `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL` |
+| `status` | `OPEN`, `INVESTIGATING`, `RESOLVED`, or `CLOSED` |
+| `owner` | Person or team responsible |
 
 ---
 
