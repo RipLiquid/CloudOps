@@ -87,47 +87,11 @@ GitHub Actions authenticates to AWS through OIDC and receives temporary AWS cred
 
 ## Technology Stack
 
-### Frontend
-
-- React
-- Vite
-- JavaScript
-- CSS
-- AWS Amplify
-- Amazon Cognito
-- GitHub Pages
-
-### Backend
-
-- Java 21
-- Spring Boot
-- Spring Web MVC
-- Jakarta Validation
-- Maven
-- AWS SDK for Java 2.x
-- AWS Serverless Java Container
-
-### AWS
-
-- AWS Lambda
-- Amazon API Gateway
-- Amazon DynamoDB
-- Amazon Cognito
-- AWS IAM
-- AWS STS
-- Amazon CloudWatch
-
-### DevOps & Testing
-
-- GitHub Actions
-- OpenID Connect (OIDC)
-- Docker
-- Maven
-- npm
-- ESLint
-- JUnit
-- Mockito
-- MockMvc
+| Layer | Tools |
+|---|---|
+| Frontend | React, Vite, AWS Amplify, GitHub Pages |
+| Backend | Java 21, Spring Boot, Maven, AWS SDK and Serverless Java Container |
+| AWS | Cognito, API Gateway, Lambda, DynamoDB, IAM, CloudWatch |
 
 ---
 
