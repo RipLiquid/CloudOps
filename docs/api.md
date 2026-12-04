@@ -1,6 +1,6 @@
 # CloudOps REST API
 
-Deployed routes require a valid Cognito JWT. Send it in the Authorization header.
+Incident routes require a valid Cognito access token. Send it in the Authorization header.
 
 ```http
 Authorization: Bearer <JWT>
@@ -14,7 +14,17 @@ Authorization: Bearer <JWT>
 | PUT | `/api/incidents/{id}` | Update an incident |
 | DELETE | `/api/incidents/{id}` | Delete an incident |
 
-Use `Content-Type: application/json` for create and update requests. Send a title, description, severity, status, and owner. The API generates the identifier on creation.
+Use `Content-Type: application/json` for create and update requests. The API generates a UUID on creation.
+
+| Field | Accepted values |
+| --- | --- |
+| `title` | Nonblank text, up to 160 characters |
+| `description` | Nonblank text, up to 4,000 characters |
+| `severity` | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
+| `status` | `OPEN`, `INVESTIGATING`, `RESOLVED`, `CLOSED` |
+| `owner` | Nonblank text, up to 100 characters |
+
+See the [role matrix](SECURITY_REVIEW.md#incident-access) for permissions.
 
 ## Example incident response
 
