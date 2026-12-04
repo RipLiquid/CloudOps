@@ -68,6 +68,8 @@ Use `GET` and `POST` at `/api/incidents` to list and create incidents. Use `GET`
 
 # Security
 
+To report a vulnerability, see the [security policy](SECURITY.md).
+
 - Cognito issues short-lived JWTs for the `Admins` and `DemoUsers` groups. API Gateway validates tokens for deployed routes.
 - Spring Security also checks the access token type, issuer, expiry, app client, and group permissions. See the [security review](docs/SECURITY_REVIEW.md) for the role matrix, publishing controls, and staging checks.
 - The Lambda IAM role can get, put, delete, and scan items in the CloudOps DynamoDB table. The runtime provides the role's temporary credentials.
