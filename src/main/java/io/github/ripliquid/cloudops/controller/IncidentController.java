@@ -3,8 +3,13 @@ package io.github.ripliquid.cloudops.controller;
 import java.net.URI;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +32,11 @@ public class IncidentController {
             IncidentService incidentService
     ) {
         this.incidentService = incidentService;
+    }
+
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    ProblemDetail invalidIncident() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Check the incident fields and try again.");
     }
 
     @GetMapping

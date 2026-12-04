@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -76,6 +77,25 @@ class IncidentControllerTest {
                 "owner": "Daniyal"
             }
             """;
+
+    @Test
+    void authenticatedUserWithoutIncidentRoleCannotViewIncidents() throws Exception {
+        mockMvc.perform(get("/api/incidents").with(jwt()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(incidentService);
+    }
+
+    @Test
+    void oversizedIncidentIsRejectedBeforeSaving() throws Exception {
+        String content = INCIDENT_JSON.replace("Storage Failure", "x".repeat(161));
+
+        mockMvc.perform(post("/api/incidents").with(demoUser())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(content))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Check the incident fields and try again."));
+        verifyNoInteractions(incidentService);
+    }
 
     @Test
     void anonymousUserCannotViewIncidents()

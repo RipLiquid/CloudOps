@@ -10,6 +10,36 @@ import {
 import "./amplify";
 import "./App.css";
 
+const themes = [
+  ["light", "Light"],
+  ["dark", "Dark"],
+  ["oled", "OLED Black"],
+];
+const themeKey = "cloudops-theme";
+
+function initialTheme() {
+  try {
+    const saved = localStorage.getItem(themeKey);
+    if (themes.some(([value]) => value === saved)) return saved;
+  } catch {
+    // Browser storage may be disabled.
+  }
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function ThemePicker({ theme, onChange }) {
+  return (
+    <label className="theme-picker">
+      Theme
+      <select value={theme} onChange={(event) => onChange(event.target.value)}>
+        {themes.map(([value, label]) => (
+          <option key={value} value={value}>{label}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 const emptyIncident = {
   title: "",
   description: "",
@@ -48,6 +78,7 @@ async function checkAdminAccess() {
 }
 
 function App() {
+  const [theme, setTheme] = useState(initialTheme);
   const [user, setUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -67,6 +98,19 @@ function App() {
 
   const [incidentForm, setIncidentForm] =
     useState(emptyIncident);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  function changeTheme(value) {
+    setTheme(value);
+    try {
+      localStorage.setItem(themeKey, value);
+    } catch {
+      // Keep the in-memory selection for this visit.
+    }
+  }
 
   const loadIncidents = useCallback(async () => {
     try {
@@ -180,20 +224,14 @@ function App() {
 
       setIsAdmin(adminAccess);
 
-      setPassword("");
-
       await loadIncidents();
-    } catch (err) {
-      console.error(err);
-
+    } catch {
       setUser(null);
       setIsAdmin(false);
 
-      setError(
-        err.message ||
-          "Unable to sign in."
-      );
+      setError("Unable to sign in. Check your credentials or try again later.");
     } finally {
+      setPassword("");
       setLoading(false);
     }
   }
@@ -428,10 +466,11 @@ function App() {
 
   if (!user) {
     return (
-      <div className="login-page">
+      <main className="login-page">
         <div className="login-card">
-          <div className="brand">
-            CloudOps
+          <div className="login-card-header">
+            <div className="brand">CloudOps</div>
+            <ThemePicker theme={theme} onChange={changeTheme} />
           </div>
 
           <h1>
@@ -451,6 +490,7 @@ function App() {
             <input
               id="username"
               type="text"
+              autoComplete="username"
               value={username}
               onChange={(event) =>
                 setUsername(
@@ -467,6 +507,7 @@ function App() {
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(event) =>
                 setPassword(
@@ -477,7 +518,7 @@ function App() {
             />
 
             {error && (
-              <p className="error-message">
+              <p className="error-message" role="alert">
                 {error}
               </p>
             )}
@@ -490,7 +531,7 @@ function App() {
             </button>
           </form>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -517,6 +558,8 @@ function App() {
           <span className="username">
             {user.username}
           </span>
+
+          <ThemePicker theme={theme} onChange={changeTheme} />
 
           <button
             className="logout-button"
@@ -555,7 +598,7 @@ function App() {
         </div>
 
         {!isAdmin && (
-          <div className="error-banner">
+          <div className="demo-banner">
             Demo access: you can view and
             create incidents. Editing and
             deleting are restricted.
@@ -563,7 +606,7 @@ function App() {
         )}
 
         {error && (
-          <div className="error-banner">
+          <div className="error-banner" role="alert">
             {error}
           </div>
         )}
@@ -597,6 +640,7 @@ function App() {
                     handleFormChange
                   }
                   placeholder="Incident title"
+                  maxLength={160}
                   required
                 />
               </div>
@@ -617,6 +661,7 @@ function App() {
                   }
                   placeholder="Describe the incident..."
                   rows="4"
+                  maxLength={4000}
                   required
                 />
               </div>
@@ -702,6 +747,7 @@ function App() {
                     handleFormChange
                   }
                   placeholder="Incident owner"
+                  maxLength={100}
                   required
                 />
               </div>

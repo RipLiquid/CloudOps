@@ -1,3 +1,75 @@
+:root {
+  color-scheme: light;
+  --page: #f3f5fa;
+  --surface: #ffffff;
+  --field: #ffffff;
+  --text: #172033;
+  --muted: #526077;
+  --line: #dce3ef;
+  --control-line: #9ba9be;
+  --hover: #edf2fb;
+  --accent: #3658bf;
+  --accent-hover: #28459f;
+  --accent-ink: #ffffff;
+  --focus: #3658bf;
+  --info: #eaf0ff;
+  --danger: #a3221d;
+  --danger-bg: #fff0ef;
+  --danger-line: #efaeaa;
+  --critical-bg: #fee4e2;
+  --critical-text: #a3221d;
+  --high-bg: #ffead5;
+  --high-text: #9e3b06;
+  --medium-bg: #fef0c7;
+  --medium-text: #85360d;
+  --low-bg: #dcfae6;
+  --low-text: #06663e;
+  --login-glow: #dce5ff;
+  --shadow: 0 24px 64px #1a2c5620;
+}
+
+:root[data-theme="dark"],
+:root[data-theme="oled"] {
+  color-scheme: dark;
+  --page: #121722;
+  --surface: #1b2230;
+  --field: #161c28;
+  --text: #edf2fb;
+  --muted: #abb9cf;
+  --line: #354157;
+  --control-line: #667692;
+  --hover: #26324a;
+  --accent: #a9bcff;
+  --accent-hover: #c0ceff;
+  --accent-ink: #141d38;
+  --focus: #a9bcff;
+  --info: #222d49;
+  --danger: #ffb5ae;
+  --danger-bg: #392126;
+  --danger-line: #825252;
+  --critical-bg: #482832;
+  --critical-text: #ffb8bf;
+  --high-bg: #432e24;
+  --high-text: #ffd0a2;
+  --medium-bg: #3d3422;
+  --medium-text: #ffe09a;
+  --low-bg: #19382f;
+  --low-text: #a1e9c5;
+  --login-glow: #263558;
+  --shadow: 0 24px 64px #0006;
+}
+
+:root[data-theme="oled"] {
+  --page: #000;
+  --surface: #000;
+  --field: #000;
+  --line: #32343a;
+  --hover: #171a23;
+  --info: #101627;
+  --login-glow: #000;
+  --shadow: none;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -13,8 +85,8 @@ body {
     "Segoe UI",
     sans-serif;
 
-  background: #f5f7fa;
-  color: #172033;
+  background: var(--page);
+  color: var(--text);
 }
 
 button,
@@ -38,28 +110,41 @@ button {
 }
 
 .login-page {
-  background: #eef1f6;
+  padding: 18px;
+  background: radial-gradient(ellipse at top, var(--login-glow), transparent 65%), var(--page);
 }
 
 .login-card {
-  width: 400px;
+  width: min(100%, 440px);
 
   padding: 40px;
 
-  background: white;
+  background: var(--surface);
 
   border-radius: 12px;
 
-  box-shadow:
-    0 15px 40px
-    rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  box-shadow: var(--shadow);
 }
 
 .brand {
-  color: #172033;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
 
   font-size: 22px;
   font-weight: 750;
+}
+
+.brand::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  transform: rotate(45deg);
 }
 
 .login-card h1 {
@@ -69,7 +154,7 @@ button {
 .subtitle {
   margin-bottom: 30px;
 
-  color: #697386;
+  color: var(--muted);
 }
 
 .login-card form {
@@ -91,22 +176,21 @@ button {
 
   padding: 12px;
 
-  background: white;
-  color: #172033;
+  background: var(--field);
+  color: var(--text);
 
   border:
-    1px solid #ccd3df;
+    1px solid var(--control-line);
 
   border-radius: 7px;
 
-  outline: none;
 }
 
 .login-card input:focus,
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
-  border-color: #667085;
+  border-color: var(--focus);
 }
 
 .primary-button {
@@ -115,14 +199,14 @@ button {
   border: none;
   border-radius: 7px;
 
-  background: #172033;
-  color: white;
+  background: var(--accent);
+  color: var(--accent-ink);
 
   font-weight: 600;
 }
 
 .primary-button:hover {
-  background: #28364f;
+  background: var(--accent-hover);
 }
 
 .primary-button:disabled {
@@ -144,10 +228,10 @@ button {
   align-items: center;
   justify-content: space-between;
 
-  background: white;
+  background: var(--surface);
 
   border-bottom:
-    1px solid #e2e7ef;
+    1px solid var(--line);
 }
 
 .header-right {
@@ -157,17 +241,17 @@ button {
 }
 
 .username {
-  color: #172033;
+  color: var(--text);
 }
 
 .logout-button {
   padding: 8px 14px;
 
-  background: white;
-  color: #172033;
+  background: var(--surface);
+  color: var(--text);
 
   border:
-    1px solid #ccd3df;
+    1px solid var(--control-line);
 
   border-radius: 6px;
 
@@ -175,7 +259,7 @@ button {
 }
 
 .logout-button:hover {
-  background: #f4f6f9;
+  background: var(--hover);
 }
 
 .dashboard-main {
@@ -196,13 +280,13 @@ button {
 .dashboard-heading h1 {
   margin: 0 0 6px;
 
-  color: #172033;
+  color: var(--text);
 }
 
 .dashboard-heading p {
   margin: 0;
 
-  color: #697386;
+  color: var(--muted);
 }
 
 .new-button {
@@ -210,30 +294,37 @@ button {
 }
 
 .error-message {
-  color: #b42318;
+  color: var(--danger);
 }
 
-.error-banner {
+.error-banner,
+.demo-banner {
   margin-top: 20px;
   padding: 12px 16px;
 
-  color: #b42318;
-  background: #fef3f2;
+  color: var(--danger);
+  background: var(--danger-bg);
 
   border:
-    1px solid #fecdca;
+    1px solid var(--danger-line);
 
   border-radius: 7px;
+}
+
+.demo-banner {
+  color: var(--text);
+  background: var(--info);
+  border-color: var(--line);
 }
 
 .create-panel {
   margin-top: 30px;
   padding: 25px;
 
-  background: white;
+  background: var(--surface);
 
   border:
-    1px solid #e2e7ef;
+    1px solid var(--line);
 
   border-radius: 10px;
 }
@@ -288,10 +379,10 @@ button {
 .stat-card {
   padding: 24px;
 
-  background: white;
+  background: var(--surface);
 
   border:
-    1px solid #e2e7ef;
+    1px solid var(--line);
 
   border-radius: 10px;
 }
@@ -299,7 +390,7 @@ button {
 .stat-card span {
   display: block;
 
-  color: #697386;
+  color: var(--muted);
 }
 
 .stat-card strong {
@@ -313,10 +404,10 @@ button {
 .incident-section {
   padding: 24px;
 
-  background: white;
+  background: var(--surface);
 
   border:
-    1px solid #e2e7ef;
+    1px solid var(--line);
 
   border-radius: 10px;
 }
@@ -325,13 +416,13 @@ button {
   padding-bottom: 12px;
 
   border-bottom:
-    1px solid #e2e7ef;
+    1px solid var(--line);
 }
 
 .section-heading h2 {
   margin: 0;
 
-  color: #172033;
+  color: var(--text);
 }
 
 .incident-card {
@@ -343,7 +434,7 @@ button {
   gap: 25px;
 
   border-bottom:
-    1px solid #e2e7ef;
+    1px solid var(--line);
 }
 
 .incident-card:last-child {
@@ -357,11 +448,11 @@ button {
 .incident-info p {
   margin: 5px 0 12px;
 
-  color: #697386;
+  color: var(--muted);
 }
 
 .incident-info small {
-  color: #475467;
+  color: var(--muted);
 }
 
 .incident-tags {
@@ -375,7 +466,7 @@ button {
 .tag {
   padding: 6px 10px;
 
-  background: #eef1f6;
+  background: var(--hover);
 
   border-radius: 20px;
 
@@ -384,27 +475,27 @@ button {
 }
 
 .severity-critical {
-  background: #fee4e2;
-  color: #b42318;
+  background: var(--critical-bg);
+  color: var(--critical-text);
 }
 
 .severity-high {
-  background: #ffead5;
-  color: #b54708;
+  background: var(--high-bg);
+  color: var(--high-text);
 }
 
 .severity-medium {
-  background: #fef0c7;
-  color: #93370d;
+  background: var(--medium-bg);
+  color: var(--medium-text);
 }
 
 .severity-low {
-  background: #dcfae6;
-  color: #067647;
+  background: var(--low-bg);
+  color: var(--low-text);
 }
 
 .empty-message {
-  color: #697386;
+  color: var(--muted);
 }
 
 @media (max-width: 750px) {
@@ -441,17 +532,17 @@ button {
 .secondary-button {
   padding: 10px 16px;
 
-  background: white;
-  color: #172033;
+  background: var(--surface);
+  color: var(--text);
 
-  border: 1px solid #ccd3df;
+  border: 1px solid var(--control-line);
   border-radius: 7px;
 
   font-weight: 600;
 }
 
 .secondary-button:hover {
-  background: #f4f6f9;
+  background: var(--hover);
 }
 
 .form-actions {
@@ -477,7 +568,7 @@ button {
 .delete-button {
   padding: 7px 12px;
 
-  background: white;
+  background: var(--surface);
 
   border-radius: 6px;
 
@@ -486,25 +577,89 @@ button {
 }
 
 .edit-button {
-  color: #344054;
-  border: 1px solid #d0d5dd;
+  color: var(--text);
+  border: 1px solid var(--control-line);
 }
 
 .edit-button:hover {
-  background: #f2f4f7;
+  background: var(--hover);
 }
 
 .delete-button {
-  color: #b42318;
-  border: 1px solid #fecdca;
+  color: var(--danger);
+  border: 1px solid var(--danger-line);
 }
 
 .delete-button:hover {
-  background: #fef3f2;
+  background: var(--danger-bg);
 }
 
 @media (max-width: 750px) {
   .incident-side {
     align-items: flex-start;
+  }
+}
+
+.login-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.theme-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.theme-picker select {
+  padding: 6px 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--text);
+}
+
+:where(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dashboard-heading h1,
+.login-card h1 {
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.stat-card strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.incident-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.username {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 525px) {
+  .topbar,
+  .header-right {
+    flex-wrap: wrap;
+  }
+
+  .header-right {
+    gap: 10px;
+  }
+
+  .login-card {
+    padding: 24px;
   }
 }

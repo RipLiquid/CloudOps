@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/check-publication.mjs --seal",
+    "check:publication": "node scripts/check-publication.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },
