@@ -2,15 +2,18 @@ package io.github.ripliquid.cloudops.model;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class Incident {
 
     private String id;
 
     @NotBlank
+    @Size(max = 160)
     private String title;
 
     @NotBlank
+    @Size(max = 4000)
     private String description;
 
     @NotNull
@@ -20,6 +23,7 @@ public class Incident {
     private IncidentStatus status;
 
     @NotBlank
+    @Size(max = 100)
     private String owner;
 
     public Incident() {

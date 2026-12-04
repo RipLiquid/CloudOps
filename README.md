@@ -13,7 +13,7 @@ Username: cloudops-demo
 Password: CloudOpsDemo!2026
 ```
 
-The account belongs to `DemoUsers`. Administrative access uses the separate `Admins` group. Use sample incidents and leave personal or sensitive details out of the demo.
+The account belongs to `DemoUsers` and can view and create incidents. Editing and deleting require the separate `Admins` group. Use sample incidents and leave personal or sensitive details out of the demo.
 
 ## Dashboard
 
@@ -69,6 +69,7 @@ Use `GET` and `POST` at `/api/incidents` to list and create incidents. Use `GET`
 # Security
 
 - Cognito issues short-lived JWTs for the `Admins` and `DemoUsers` groups. API Gateway validates tokens for deployed routes.
+- Spring Security also checks the access token type, issuer, expiry, app client, and group permissions. See the [security review](docs/SECURITY_REVIEW.md) for the role matrix, publishing controls, and staging checks.
 - The Lambda IAM role can get, put, delete, and scan items in the CloudOps DynamoDB table. The runtime provides the role's temporary credentials.
 - GitHub Actions exchanges an OIDC token for temporary AWS credentials through a deployment role scoped to this repository and its Lambda deployment.
 - API Gateway CORS permits the local Vite origin (`http://localhost:5173`) and the production origin (`https://ripliquid.github.io`).
@@ -77,7 +78,7 @@ Use `GET` and `POST` at `/api/incidents` to list and create incidents. Use `GET`
 
 # CI/CD Pipeline
 
-The [CI workflow](.github/workflows/ci.yml) runs backend tests, frontend linting, and a production build on pushes and pull requests targeting `main`. Successful pushes to `main` also deploy the Lambda JAR using OIDC and publish the React frontend to GitHub Pages.
+The [CI workflow](.github/workflows/ci.yml) runs backend tests, frontend linting, npm advisory and credential scans, and publication checks on pushes and pull requests targeting `main`. Successful pushes to `main` also deploy the Lambda JAR using OIDC and publish the checked React build to GitHub Pages.
 
 ---
 
