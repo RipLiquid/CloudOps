@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import {
   fetchAuthSession,
@@ -116,9 +116,10 @@ function App() {
   const [incidentForm, setIncidentForm] =
     useState(emptyIncident);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+  const pageTheme = user && !loading ? theme : "light";
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = pageTheme;
+  }, [pageTheme]);
 
   function changeTheme(value) {
     setTheme(value);
@@ -485,10 +486,7 @@ function App() {
     return (
       <main className="login-page">
         <div className="login-card">
-          <div className="login-card-header">
-            <div className="brand">CloudOps</div>
-            <ThemePicker theme={theme} onChange={changeTheme} />
-          </div>
+          <div className="brand">CloudOps</div>
 
           <h1>
             Incident Management
