@@ -10,17 +10,13 @@ import {
 import "./amplify";
 import "./App.css";
 
-const themes = [
-  ["light", "Light"],
-  ["dark", "Dark"],
-  ["oled", "OLED Black"],
-];
+const themes = ["light", "dark", "oled"];
 const themeKey = "cloudops-theme";
 
 function initialTheme() {
   try {
     const saved = localStorage.getItem(themeKey);
-    if (themes.some(([value]) => value === saved)) return saved;
+    if (themes.includes(saved)) return saved;
   } catch {
     // Browser storage may be disabled.
   }
@@ -28,15 +24,36 @@ function initialTheme() {
 }
 
 function ThemePicker({ theme, onChange }) {
+  const dark = theme !== "light";
+  const oled = theme === "oled";
+
   return (
-    <label className="theme-picker">
-      Theme
-      <select value={theme} onChange={(event) => onChange(event.target.value)}>
-        {themes.map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
-        ))}
-      </select>
-    </label>
+    <div className="theme-picker" role="group" aria-label="Theme">
+      <button
+        className="theme-switch"
+        type="button"
+        role="switch"
+        aria-label="Dark mode"
+        aria-checked={dark}
+        title={dark ? "Switch to Light" : "Switch to Dark"}
+        onClick={() => onChange(dark ? "light" : "dark")}
+      >
+        <span className="theme-switch-day" aria-hidden="true" />
+        <span className="theme-switch-night" aria-hidden="true" />
+        <span className="theme-switch-thumb" aria-hidden="true" />
+      </button>
+      {dark && (
+        <button
+          className="theme-oled"
+          type="button"
+          aria-label="OLED Black"
+          aria-pressed={oled}
+          onClick={() => onChange(oled ? "dark" : "oled")}
+        >
+          OLED
+        </button>
+      )}
+    </div>
   );
 }
 
