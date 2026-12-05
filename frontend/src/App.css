@@ -600,29 +600,159 @@ button {
   }
 }
 
-.login-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
+.theme-picker {
+  --theme-track-width: 86px;
+  --theme-thumb-size: 26px;
+  --theme-thumb-inset: 5px;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  min-height: 38px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
 }
 
-.theme-picker {
+.theme-switch {
+  position: relative;
+  width: var(--theme-track-width);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+}
+
+.theme-switch[aria-checked="true"] {
+  border-radius: 999px 0 0 999px;
+}
+
+.theme-switch-day,
+.theme-switch-night {
+  position: absolute;
+  inset: 0;
+  transition: opacity 200ms ease;
+}
+
+.theme-switch-day {
+  background:
+    radial-gradient(ellipse 25px 17px at 95% 104%, #eef7ff 98%, transparent),
+    radial-gradient(ellipse 18px 13px at 66% 102%, #eef7ff 98%, transparent),
+    radial-gradient(ellipse 14px 8px at 46% 103%, #eef7ff 98%, transparent),
+    radial-gradient(ellipse 22px 17px at 78% 111%, #c3e4f9 98%, transparent),
+    linear-gradient(115deg, #bce4fc, #59a8e4);
+}
+
+.theme-switch-night {
+  opacity: 0;
+  background:
+    radial-gradient(circle at 15% 65%, #dfebff 1px, transparent 1.5px),
+    radial-gradient(circle at 43% 53%, #dfebff 1px, transparent 1.5px),
+    linear-gradient(115deg, #101c30, #263951);
+}
+
+.theme-switch-night::after {
+  position: absolute;
+  top: 9px;
+  left: 21px;
+  width: 7px;
+  height: 7px;
+  background: #eef4ff;
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+  content: "";
+}
+
+.theme-switch-thumb {
+  position: absolute;
+  top: calc(50% - var(--theme-thumb-size) / 2);
+  left: var(--theme-thumb-inset);
+  width: var(--theme-thumb-size);
+  height: var(--theme-thumb-size);
+  border-radius: 50%;
+  background-color: #ffd64d;
+  box-shadow: 0 1px 4px #101c3066;
+  transition: transform 200ms ease, background-color 200ms ease;
+}
+
+.theme-switch-thumb::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 41% 32%, #8d9aac 2.4px, transparent 2.8px),
+    radial-gradient(circle at 65% 52%, #9ca7b5 1.8px, transparent 2.2px),
+    radial-gradient(circle at 37% 69%, #9ca7b5 1.6px, transparent 2px);
+  content: "";
+  transition: opacity 200ms ease;
+}
+
+.theme-switch[aria-checked="true"] .theme-switch-day {
+  opacity: 0;
+}
+
+.theme-switch[aria-checked="true"] .theme-switch-night,
+.theme-switch[aria-checked="true"] .theme-switch-thumb::after {
+  opacity: 1;
+}
+
+.theme-switch[aria-checked="true"] .theme-switch-thumb {
+  background-color: #d8e0eb;
+  transform: translateX(calc(var(--theme-track-width) - var(--theme-thumb-size) - 2 * var(--theme-thumb-inset)));
+}
+
+.theme-oled {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.theme-picker select {
-  padding: 6px 8px;
-  border: 1px solid var(--control-line);
-  border-radius: 6px;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-left: 1px solid var(--control-line);
+  border-radius: 0 999px 999px 0;
   background: var(--field);
   color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.theme-oled::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  content: "";
+}
+
+.theme-oled:hover {
+  background: var(--hover);
+}
+
+.theme-oled[aria-pressed="true"] {
+  background: var(--info);
+  color: var(--accent);
+}
+
+.theme-oled[aria-pressed="true"]::before {
+  opacity: 1;
+}
+
+.theme-picker button:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch-day,
+  .theme-switch-night,
+  .theme-switch-thumb,
+  .theme-switch-thumb::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .theme-switch-thumb {
+    border: 2px solid ButtonText;
+  }
 }
 
 :where(button, input, select, textarea):focus-visible {
@@ -661,5 +791,9 @@ button {
 
   .login-card {
     padding: 24px;
+  }
+
+  .theme-picker {
+    min-height: 42px;
   }
 }
