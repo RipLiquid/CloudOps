@@ -4,6 +4,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,7 @@ import io.github.ripliquid.cloudops.model.Incident;
 import io.github.ripliquid.cloudops.model.IncidentStatus;
 import io.github.ripliquid.cloudops.model.Severity;
 import io.github.ripliquid.cloudops.service.IncidentService;
+import io.github.ripliquid.cloudops.service.DemoIncidentService;
 
 @WebMvcTest(IncidentController.class)
 @Import(SecurityConfig.class)
@@ -38,6 +41,9 @@ class IncidentControllerTest {
 
     @MockitoBean
     private IncidentService incidentService;
+
+    @MockitoBean
+    private DemoIncidentService demoIncidentService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -51,7 +57,7 @@ class IncidentControllerTest {
     }
 
     private RequestPostProcessor adminUser() {
-        return jwt().authorities(
+        return jwt().jwt(token -> token.claim("username", "operator")).authorities(
                 new SimpleGrantedAuthority(
                         "GROUP_Admins"
                 )
@@ -82,7 +88,7 @@ class IncidentControllerTest {
     void authenticatedUserWithoutIncidentRoleCannotViewIncidents() throws Exception {
         mockMvc.perform(get("/api/incidents").with(jwt()))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(incidentService);
+        verifyNoInteractions(incidentService, demoIncidentService);
     }
 
     @Test
@@ -94,7 +100,7 @@ class IncidentControllerTest {
                         .content(content))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Check the incident fields and try again."));
-        verifyNoInteractions(incidentService);
+        verifyNoInteractions(incidentService, demoIncidentService);
     }
 
     @Test
@@ -123,7 +129,7 @@ class IncidentControllerTest {
         );
 
         when(
-                incidentService.getAllIncidents()
+                demoIncidentService.getAllIncidents()
         ).thenReturn(
                 List.of(incident)
         );
@@ -139,6 +145,7 @@ class IncidentControllerTest {
                 jsonPath("$[0].id")
                         .value("test-id-1")
         );
+        verifyNoInteractions(incidentService);
     }
 
     @Test
@@ -155,7 +162,7 @@ class IncidentControllerTest {
         );
 
         when(
-                incidentService.getIncidentById(
+                demoIncidentService.getIncidentById(
                         "test-id-1"
                 )
         ).thenReturn(incident);
@@ -187,7 +194,7 @@ class IncidentControllerTest {
         );
 
         when(
-                incidentService.createIncident(
+                demoIncidentService.createIncident(
                         any(Incident.class)
                 )
         ).thenReturn(created);
@@ -207,6 +214,7 @@ class IncidentControllerTest {
                 jsonPath("$.id")
                         .value("generated-id")
         );
+        verifyNoInteractions(incidentService);
     }
 
     @Test
@@ -257,7 +265,8 @@ class IncidentControllerTest {
         when(
                 incidentService.updateIncident(
                         any(String.class),
-                        any(Incident.class)
+                        any(Incident.class),
+                        eq("operator")
                 )
         ).thenReturn(updated);
 
@@ -304,7 +313,7 @@ class IncidentControllerTest {
             throws Exception {
 
         when(
-                incidentService.getIncidentById(
+                demoIncidentService.getIncidentById(
                         "missing-id"
                 )
         ).thenReturn(null);
@@ -316,6 +325,25 @@ class IncidentControllerTest {
         .andExpect(
                 status().isNotFound()
         );
+        verifyNoInteractions(incidentService);
+    }
+
+    @Test
+    void adminListUsesThePrivateDataset() throws Exception {
+        mockMvc.perform(get("/api/incidents").with(adminUser())).andExpect(status().isOk());
+        verify(incidentService).getAllIncidents();
+        verifyNoInteractions(demoIncidentService);
+    }
+
+    @Test
+    void mapsDemoCapacityToTooManyRequests() throws Exception {
+        when(demoIncidentService.createIncident(any())).thenThrow(
+                new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "Demo quota reached."));
+        mockMvc.perform(post("/api/incidents").with(demoUser())
+                        .contentType(MediaType.APPLICATION_JSON).content(INCIDENT_JSON))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("Demo quota reached."));
     }
 
     @Test

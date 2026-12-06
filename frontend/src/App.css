@@ -455,6 +455,37 @@ button {
   color: var(--muted);
 }
 
+.incident-timeline {
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+
+.incident-timeline summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.incident-timeline ol {
+  margin: 10px 0 0;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+
+.incident-timeline li + li {
+  margin-top: 12px;
+}
+
+.timeline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
 .incident-tags {
   display: flex;
 

@@ -36,6 +36,7 @@ The backend needs AWS credentials from the default credential chain to use Dynam
 | --- | --- |
 | `AWS_REGION` | Region for the incident table |
 | `AWS_DYNAMODB_TABLE_NAME` | Incident table name |
+| `AWS_DYNAMODB_DEMO_TABLE_NAME` | Optional dedicated demo table name with the same `id` key |
 | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` | Cognito user pool issuer URL |
 | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI` | Issuer URL with `/.well-known/jwks.json` appended |
 | `CLOUDOPS_SECURITY_COGNITO_CLIENT_ID` | Cognito app client ID, matching `VITE_COGNITO_CLIENT_ID` |

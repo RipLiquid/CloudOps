@@ -65,6 +65,39 @@ const emptyIncident = {
   owner: "",
 };
 
+const activityDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+function activityLabel(activity) {
+  if (activity.type === "CREATED") return "Incident created";
+  const field = activity.type === "STATUS_CHANGED" ? "Status" : "Severity";
+  const from = activity.from.toLowerCase().replaceAll("_", " ");
+  const to = activity.to.toLowerCase().replaceAll("_", " ");
+  return `${field} changed from ${from} to ${to}`;
+}
+
+function IncidentTimeline({ activity = [] }) {
+  return (
+    <details className="incident-timeline">
+      <summary>Activity</summary>
+      {activity.length ? (
+        <ol>
+          {[...activity].reverse().map((entry, index) => (
+            <li key={`${entry.at}-${entry.type}-${index}`}>
+              <strong>{activityLabel(entry)}</strong>
+              <div className="timeline-meta">
+                <span>{entry.actor}</span>
+                <time dateTime={entry.at}>{activityDate.format(new Date(entry.at))}</time>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p>No activity recorded yet.</p>
+      )}
+    </details>
+  );
+}
+
 async function getAccessToken() {
   const session = await fetchAuthSession();
 
@@ -385,6 +418,15 @@ function App() {
           );
         }
 
+        if (response.status === 429) {
+          throw new Error(isAdmin
+            ? "Too many requests. Try again shortly."
+            : "The shared demo may be full or busy. Try again later.");
+        }
+        if (response.status === 409) {
+          throw new Error("The incident list changed. Please try saving again.");
+        }
+
         throw new Error(
           `Request failed: ${response.status}`
         );
@@ -614,9 +656,8 @@ function App() {
 
         {!isAdmin && (
           <div className="demo-banner">
-            Demo access: you can view and
-            create incidents. Editing and
-            deleting are restricted.
+            Demo access. View sample incidents or create your own sample.
+            Added samples expire after 24 hours.
           </div>
         )}
 
@@ -858,6 +899,7 @@ function App() {
                         Owner:{" "}
                         {incident.owner}
                       </small>
+                      <IncidentTimeline activity={incident.activity} />
                     </div>
 
                     <div className="incident-side">

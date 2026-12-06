@@ -86,6 +86,10 @@ public class SecurityConfig {
                                 "GROUP_Admins"
                         )
 
+                        .requestMatchers(HttpMethod.HEAD, "/api/incidents/**")
+                        .hasAnyAuthority("GROUP_Admins", "GROUP_DemoUsers")
+                        .requestMatchers("/api/incidents/**").denyAll()
+
                         // Everything else requires authentication
                         .anyRequest()
                         .authenticated()

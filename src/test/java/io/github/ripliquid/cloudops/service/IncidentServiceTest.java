@@ -10,15 +10,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.ripliquid.cloudops.model.Incident;
+import io.github.ripliquid.cloudops.model.IncidentActivity;
 import io.github.ripliquid.cloudops.model.IncidentStatus;
 import io.github.ripliquid.cloudops.model.Severity;
 import io.github.ripliquid.cloudops.repository.IncidentRepository;
+import io.github.ripliquid.cloudops.repository.IncidentRepository.StoredIncident;
 
 class IncidentServiceTest {
 
@@ -110,10 +113,12 @@ class IncidentServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         Incident created =
-                incidentService.createIncident(incident);
+                incidentService.createIncident(incident, "operator");
 
         assertNotNull(created.getId());
         assertFalse(created.getId().isBlank());
+        assertEquals(IncidentActivity.Type.CREATED, created.getActivity().getFirst().type());
+        assertEquals("operator", created.getActivity().getFirst().actor());
 
         verify(incidentRepository)
                 .save(incident);
@@ -142,16 +147,15 @@ class IncidentServiceTest {
                 "Daniyal"
         );
 
-        when(incidentRepository.findById(id))
-                .thenReturn(existing);
-
-        when(incidentRepository.save(any(Incident.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(incidentRepository.findStoredById(id))
+                .thenReturn(new StoredIncident(existing, null));
+        when(incidentRepository.replace(updatedData, null)).thenReturn(true);
 
         Incident updated =
                 incidentService.updateIncident(
                         id,
-                        updatedData
+                        updatedData,
+                        "operator"
                 );
 
         assertNotNull(updated);
@@ -164,12 +168,16 @@ class IncidentServiceTest {
                 IncidentStatus.RESOLVED,
                 updated.getStatus()
         );
+        assertEquals(List.of(IncidentActivity.Type.STATUS_CHANGED, IncidentActivity.Type.SEVERITY_CHANGED),
+                updated.getActivity().stream().map(IncidentActivity::type).toList());
+        assertEquals("OPEN", updated.getActivity().getFirst().from());
+        assertEquals("RESOLVED", updated.getActivity().getFirst().to());
     }
 
     @Test
     void shouldReturnNullWhenUpdatingMissingIncident() {
 
-        when(incidentRepository.findById("missing-id"))
+        when(incidentRepository.findStoredById("missing-id"))
                 .thenReturn(null);
 
         Incident updatedData = new Incident(
@@ -184,13 +192,34 @@ class IncidentServiceTest {
         Incident result =
                 incidentService.updateIncident(
                         "missing-id",
-                        updatedData
+                        updatedData,
+                        "operator"
                 );
 
         assertNull(result);
 
         verify(incidentRepository, never())
-                .save(any());
+                .replace(any(), any());
+    }
+
+    @Test
+    void retriesWithLatestActivityAfterConcurrentUpdate() {
+        String id = "incident-id";
+        Incident first = new Incident(id, "Incident", "Details", Severity.LOW, IncidentStatus.OPEN, "Team");
+        Incident latest = new Incident(id, "Incident", "Details", Severity.HIGH, IncidentStatus.OPEN, "Team");
+        IncidentActivity earlier = new IncidentActivity(java.time.Instant.EPOCH, "another operator",
+                IncidentActivity.Type.SEVERITY_CHANGED, "LOW", "HIGH");
+        latest.setActivity(List.of(earlier));
+        Incident requested = new Incident(null, "Incident", "Details", Severity.HIGH, IncidentStatus.RESOLVED, "Team");
+        when(incidentRepository.findStoredById(id)).thenReturn(
+                new StoredIncident(first, "first"), new StoredIncident(latest, "latest"));
+        when(incidentRepository.replace(any(), eq("latest"))).thenReturn(true);
+
+        Incident updated = incidentService.updateIncident(id, requested, "operator");
+
+        assertEquals(2, updated.getActivity().size());
+        assertEquals(earlier, updated.getActivity().getFirst());
+        assertEquals("RESOLVED", updated.getActivity().getLast().to());
     }
 
     @Test

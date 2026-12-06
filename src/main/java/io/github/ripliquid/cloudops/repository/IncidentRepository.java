@@ -1,22 +1,19 @@
 package io.github.ripliquid.cloudops.repository;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
 import io.github.ripliquid.cloudops.model.Incident;
-import io.github.ripliquid.cloudops.model.IncidentStatus;
-import io.github.ripliquid.cloudops.model.Severity;
-
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 
@@ -26,157 +23,103 @@ public class IncidentRepository {
     private final DynamoDbClient dynamoDbClient;
     private final String tableName;
 
-    public IncidentRepository(
-            DynamoDbClient dynamoDbClient,
-            @Value("${aws.dynamodb.table-name}") String tableName
-    ) {
+    public IncidentRepository(DynamoDbClient dynamoDbClient,
+            @Value("${aws.dynamodb.table-name}") String tableName) {
         this.dynamoDbClient = dynamoDbClient;
         this.tableName = tableName;
     }
 
     public List<Incident> findAll() {
-
-        List<Incident> incidents = new ArrayList<>();
-
-        dynamoDbClient.scanPaginator(
-                ScanRequest.builder()
-                        .tableName(tableName)
-                        .build()
-        ).items().forEach(
-                item -> incidents.add(fromItem(item))
-        );
-
-        return incidents;
+        return dynamoDbClient.scanPaginator(ScanRequest.builder()
+                .tableName(tableName)
+                .filterExpression("#id <> :demo")
+                .expressionAttributeNames(Map.of("#id", "id"))
+                .expressionAttributeValues(Map.of(":demo", AttributeValue.fromS(DemoIncidentRepository.STORAGE_KEY)))
+                .build()).items().stream().map(IncidentItem::decode).toList();
     }
 
     public Incident findById(String id) {
+        StoredIncident stored = findStoredById(id);
+        return stored == null ? null : stored.incident();
+    }
 
-        Map<String, AttributeValue> key = Map.of(
-                "id",
-                AttributeValue.builder()
-                        .s(id)
-                        .build()
-        );
-
-        GetItemResponse response =
-                dynamoDbClient.getItem(
-                        GetItemRequest.builder()
-                                .tableName(tableName)
-                                .key(key)
-                                .build()
-                );
-
-        if (response.item().isEmpty()) {
+    public StoredIncident findStoredById(String id) {
+        if (DemoIncidentRepository.STORAGE_KEY.equals(id)) {
             return null;
         }
 
-        return fromItem(response.item());
+        Map<String, AttributeValue> item = dynamoDbClient.getItem(GetItemRequest.builder()
+                .tableName(tableName)
+                .consistentRead(true)
+                .key(key(id))
+                .build()).item();
+        if (item.isEmpty()) {
+            return null;
+        }
+
+        AttributeValue revision = item.get("revision");
+        return new StoredIncident(IncidentItem.decode(item), revision == null ? null : revision.s());
     }
 
     public Incident save(Incident incident) {
-
-        dynamoDbClient.putItem(
-                PutItemRequest.builder()
-                        .tableName(tableName)
-                        .item(toItem(incident))
-                        .build()
-        );
-
+        dynamoDbClient.putItem(PutItemRequest.builder()
+                .tableName(tableName)
+                .item(versionedItem(incident))
+                .conditionExpression("attribute_not_exists(#id)")
+                .expressionAttributeNames(Map.of("#id", "id"))
+                .build());
         return incident;
     }
 
-    public boolean deleteById(String id) {
-
-        Incident existingIncident = findById(id);
-
-        if (existingIncident == null) {
+    public boolean replace(Incident incident, String expectedRevision) {
+        if (DemoIncidentRepository.STORAGE_KEY.equals(incident.getId())) {
             return false;
         }
-
-        Map<String, AttributeValue> key = Map.of(
-                "id",
-                AttributeValue.builder()
-                        .s(id)
-                        .build()
-        );
-
-        dynamoDbClient.deleteItem(
-                DeleteItemRequest.builder()
-                        .tableName(tableName)
-                        .key(key)
-                        .build()
-        );
-
-        return true;
+        PutItemRequest.Builder request = PutItemRequest.builder()
+                .tableName(tableName)
+                .item(versionedItem(incident))
+                .expressionAttributeNames(Map.of("#id", "id", "#revision", "revision"));
+        if (expectedRevision == null) {
+            request.conditionExpression("attribute_exists(#id) AND attribute_not_exists(#revision)");
+        } else {
+            request.conditionExpression("attribute_exists(#id) AND #revision = :expected")
+                    .expressionAttributeValues(Map.of(":expected", AttributeValue.fromS(expectedRevision)));
+        }
+        try {
+            dynamoDbClient.putItem(request.build());
+            return true;
+        } catch (ConditionalCheckFailedException conflict) {
+            return false;
+        }
     }
 
-    private Map<String, AttributeValue> toItem(
-            Incident incident
-    ) {
+    public boolean deleteById(String id) {
+        if (DemoIncidentRepository.STORAGE_KEY.equals(id)) {
+            return false;
+        }
+        try {
+            dynamoDbClient.deleteItem(DeleteItemRequest.builder()
+                    .tableName(tableName)
+                    .key(key(id))
+                    .conditionExpression("attribute_exists(#id)")
+                    .expressionAttributeNames(Map.of("#id", "id"))
+                    .build());
+            return true;
+        } catch (ConditionalCheckFailedException missing) {
+            return false;
+        }
+    }
 
-        Map<String, AttributeValue> item =
-                new HashMap<>();
+    private static Map<String, AttributeValue> key(String id) {
+        return Map.of("id", AttributeValue.fromS(id));
+    }
 
-        item.put(
-                "id",
-                AttributeValue.builder()
-                        .s(incident.getId())
-                        .build()
-        );
-
-        item.put(
-                "title",
-                AttributeValue.builder()
-                        .s(incident.getTitle())
-                        .build()
-        );
-
-        item.put(
-                "description",
-                AttributeValue.builder()
-                        .s(incident.getDescription())
-                        .build()
-        );
-
-        item.put(
-                "severity",
-                AttributeValue.builder()
-                        .s(incident.getSeverity().name())
-                        .build()
-        );
-
-        item.put(
-                "status",
-                AttributeValue.builder()
-                        .s(incident.getStatus().name())
-                        .build()
-        );
-
-        item.put(
-                "owner",
-                AttributeValue.builder()
-                        .s(incident.getOwner())
-                        .build()
-        );
-
+    private static Map<String, AttributeValue> versionedItem(Incident incident) {
+        Map<String, AttributeValue> item = new HashMap<>(IncidentItem.encode(incident));
+        item.put("revision", AttributeValue.fromS(UUID.randomUUID().toString()));
         return item;
     }
 
-    private Incident fromItem(
-            Map<String, AttributeValue> item
-    ) {
-
-        return new Incident(
-                item.get("id").s(),
-                item.get("title").s(),
-                item.get("description").s(),
-                Severity.valueOf(
-                        item.get("severity").s()
-                ),
-                IncidentStatus.valueOf(
-                        item.get("status").s()
-                ),
-                item.get("owner").s()
-        );
+    public record StoredIncident(Incident incident, String revision) {
     }
 }

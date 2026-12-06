@@ -1,0 +1,219 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Isolated CloudOps staging for synthetic incidents and disposable Cognito users.
+
+Parameters:
+  BrowserOrigin:
+    Type: String
+    Default: http://localhost:5173
+  AlarmTopicArn:
+    Type: String
+    Default: ''
+    Description: Optional SNS topic to receive staging alarms.
+
+Conditions:
+  SendAlarmNotifications: !Not [!Equals [!Ref AlarmTopicArn, '']]
+
+Resources:
+  IncidentTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  DemoTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${AWS::StackName}-users'
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      MfaConfiguration: OPTIONAL
+      EnabledMfas:
+        - SOFTWARE_TOKEN_MFA
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: admin_only
+            Priority: 1
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  Admins:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: Admins
+
+  DemoUsers:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: DemoUsers
+
+  ApiAccessLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: staging
+      DefinitionBody:
+        openapi: '3.0.1'
+        info:
+          title: CloudOps staging
+          version: '1.0'
+        paths: {}
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref BrowserOrigin
+        AllowHeaders: [Authorization, Content-Type]
+        AllowMethods: [GET, HEAD, POST, PUT, DELETE, OPTIONS]
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${UserPool}'
+              audience:
+                - !Ref UserPoolClient
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+      RouteSettings:
+        POST /api/incidents:
+          ThrottlingRateLimit: 2
+          ThrottlingBurstLimit: 5
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLog.Arn
+        Format: '{"requestId":"$context.requestId","status":$context.status,"route":"$context.routeKey"}'
+
+  Backend:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: java21
+      Handler: io.github.ripliquid.cloudops.lambda.StreamLambdaHandler::handleRequest
+      CodeUri: ../target/cloudops-0.0.1-SNAPSHOT-lambda.jar
+      Timeout: 28
+      MemorySize: 1024
+      Environment:
+        Variables:
+          CLOUDOPS_API_STAGE: staging
+          AWS_DYNAMODB_TABLE_NAME: !Ref IncidentTable
+          AWS_DYNAMODB_DEMO_TABLE_NAME: !Ref DemoTable
+          CLOUDOPS_SECURITY_COGNITO_CLIENT_ID: !Ref UserPoolClient
+          SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${UserPool}'
+          SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${UserPool}/.well-known/jwks.json'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+                - dynamodb:Scan
+              Resource: !GetAtt IncidentTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource: !GetAtt DemoTable.Arn
+      Events:
+        List:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Method: GET
+            Path: /api/incidents
+        Read:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Method: GET
+            Path: /api/incidents/{id}
+        Create:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Method: POST
+            Path: /api/incidents
+        Update:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Method: PUT
+            Path: /api/incidents/{id}
+        Delete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Method: DELETE
+            Path: /api/incidents/{id}
+
+  TooManyRequestsMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ApiAccessLog
+      FilterPattern: '{ $.status = 429 }'
+      MetricTransformations:
+        - MetricNamespace: !Sub 'CloudOps/${AWS::StackName}'
+          MetricName: TooManyRequests
+          MetricValue: '1'
+
+  TooManyRequestsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Five or more staging API responses with status 429 in five minutes.
+      Namespace: !Sub 'CloudOps/${AWS::StackName}'
+      MetricName: TooManyRequests
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [SendAlarmNotifications, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
+
+Outputs:
+  Environment:
+    Value: staging
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/staging'
+  ApiId:
+    Value: !Ref Api
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  DemoTableName:
+    Value: !Ref DemoTable
+  TooManyRequestsAlarmName:
+    Value: !Ref TooManyRequestsAlarm
