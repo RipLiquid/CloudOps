@@ -8,12 +8,16 @@ CloudOps uses Cognito for sign-in, API Gateway and Spring Security for API autho
 | --- | --- | --- | --- | --- |
 | No valid access token | 401 | 401 | 401 | 401 |
 | Valid token with neither incident group | 403 | 403 | 403 | 403 |
-| `DemoUsers` | Allowed | Allowed | 403 | 403 |
-| `Admins` | Allowed | Allowed | Allowed | Allowed |
+| `DemoUsers` | Sample dataset | Sample dataset | 403 | 403 |
+| `Admins` | Private dataset | Private dataset | Private dataset | Private dataset |
 
 Spring validates the signature, issuer, expiry, `token_use=access`, and app client before applying the group rules. If you use a different Cognito app client, configure `CLOUDOPS_SECURITY_COGNITO_CLIENT_ID` on the backend as well as `VITE_COGNITO_CLIENT_ID` on the frontend. Keep the API Gateway authorizer aligned with the chosen pool and client.
 
 The API limits titles to 160 characters, descriptions to 4,000, and owners to 100. The form mirrors those limits. The backend still enforces its own limits for direct API requests and returns a generic validation error without echoing submitted values.
+
+Demo incidents use a reserved DynamoDB item excluded from admin reads and writes. The deployment can place that item in a dedicated table by setting `AWS_DYNAMODB_DEMO_TABLE_NAME`. Demo reads hide expired submissions at once and prune them on access. Conditional writes enforce the cap of 12 active submissions even when two visitors submit at the same time. A table with DynamoDB TTL set to `expiresAt` can retire the demo item when all its submissions expire and traffic stops.
+
+The private incident timeline takes actor identity from the verified token, and demo submissions display a shared **Demo visitor** label. The history records creation and status or severity changes in the same write as the incident. Concurrent updates retry against the newest revision. The timeline is tied to the incident and is removed when the incident is deleted.
 
 ## Publication
 
@@ -23,10 +27,9 @@ From `frontend/`, run `npm ci`, `npm run lint`, `npm run build`, and `npm run ch
 
 ## Staging and release checks
 
-Use a staging user pool and incident table with synthetic records. Record results, including the status code and expected outcome, with tokens and personal data omitted.
+Use the [isolated staging stack and smoke check](staging.md) with synthetic records. Record results, including the status code and expected outcome, with tokens and personal data omitted.
 
-- Review the demo write policy before changing production data access. If the public demo retains Create, decide which data it can see, how many writes it can make, and how sample records are cleared.
-- Check Cognito failed-sign-in lockout and recovery with a disposable account and a bounded attempt count. Review admin MFA and verify the full sign-in flow before enabling it.
-- Confirm gateway authorization and the role matrix with staging accounts. Exercise denied operations, expired tokens, and access for known staging incident IDs. Validate allowed browser origins, the actual staging response headers, and credential-free logs.
-- Review route throttling and CloudWatch alerts using controlled staging traffic. Check repeated submissions and large incident lists. The current repository still scans the table on list requests. Evaluate pagination with the dashboard counters and select limits with representative data.
+- Check Cognito account recovery with a disposable account. Review admin MFA and verify the full sign-in flow before enabling it.
+- Confirm gateway authorization, role isolation, supported browser origins, response headers, and credential-free access logs.
+- Confirm throttling and CloudWatch alarm configuration. Private incident lists still scan the configured table.
 - After release, perform a non-destructive smoke check of HTTPS, the publication policy, and the expected sign-in and read behavior.

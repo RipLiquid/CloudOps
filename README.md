@@ -13,7 +13,7 @@ Username: cloudops-demo
 Password: CloudOpsDemo!2026
 ```
 
-Demo users can view and create incidents. Admins can also edit and delete them. Use sample data in the demo.
+Demo users can view and create sample incidents in a separate dataset. New samples expire after 24 hours. Admins can edit and delete private incidents. Open **Activity** on an incident to see its recorded changes.
 
 ## How it works
 

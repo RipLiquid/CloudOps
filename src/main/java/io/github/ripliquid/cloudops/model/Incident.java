@@ -1,5 +1,8 @@
 package io.github.ripliquid.cloudops.model;
 
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -25,6 +28,9 @@ public class Incident {
     @NotBlank
     @Size(max = 100)
     private String owner;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<IncidentActivity> activity = List.of();
 
     public Incident() {
     }
@@ -91,5 +97,13 @@ public class Incident {
 
     public void setOwner(String owner) {
         this.owner = owner;
+    }
+
+    public List<IncidentActivity> getActivity() {
+        return activity;
+    }
+
+    public void setActivity(List<IncidentActivity> activity) {
+        this.activity = List.copyOf(activity);
     }
 }

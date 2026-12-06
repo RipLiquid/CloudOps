@@ -29,7 +29,7 @@ public class StreamLambdaHandler implements RequestStreamHandler {
                                     CloudopsApplication.class
                             );
 
-            handler.stripBasePath("prod");
+            handler.stripBasePath(System.getenv().getOrDefault("CLOUDOPS_API_STAGE", "prod"));
 
         } catch (ContainerInitializationException e) {
             throw new RuntimeException(
