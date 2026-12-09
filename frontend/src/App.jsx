@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   fetchAuthSession,
@@ -11,6 +11,7 @@ import "./amplify";
 import "./App.css";
 
 const themes = ["light", "dark", "oled"];
+const themeLabels = ["Light", "Dark", "OLED"];
 const themeKey = "cloudops-theme";
 
 function initialTheme() {
@@ -23,36 +24,87 @@ function initialTheme() {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function ThemePicker({ theme, onChange }) {
-  const dark = theme !== "light";
-  const oled = theme === "oled";
+function AccountMenu({ username, theme, onThemeChange, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef(null);
+  const triggerRef = useRef(null);
+  const panelId = useId();
+  const themeId = useId();
+  const themeIndex = themes.indexOf(theme);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function dismissOutside(event) {
+      if (!menuRef.current?.contains(event.target)) setOpen(false);
+    }
+
+    function dismissOnEscape(event) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [open]);
 
   return (
-    <div className="theme-picker" role="group" aria-label="Theme">
+    <div
+      className="account-menu"
+      ref={menuRef}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
-        className="theme-switch"
+        className="account-trigger"
+        ref={triggerRef}
         type="button"
-        role="switch"
-        aria-label="Dark mode"
-        aria-checked={dark}
-        title={dark ? "Switch to Light" : "Switch to Dark"}
-        onClick={() => onChange(dark ? "light" : "dark")}
+        aria-label={`Account settings for ${username}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((previous) => !previous)}
       >
-        <span className="theme-switch-day" aria-hidden="true" />
-        <span className="theme-switch-night" aria-hidden="true" />
-        <span className="theme-switch-thumb" aria-hidden="true" />
+        <span className="account-name">{username}</span>
+        <span className="account-chevron" aria-hidden="true" />
+        <span className="account-ellipsis" aria-hidden="true">•••</span>
       </button>
-      {dark && (
-        <button
-          className="theme-oled"
-          type="button"
-          aria-label="OLED Black"
-          aria-pressed={oled}
-          onClick={() => onChange(oled ? "dark" : "oled")}
-        >
-          OLED
-        </button>
-      )}
+      <div className="account-popover" id={panelId} hidden={!open}>
+        <label className="theme-label" htmlFor={themeId}>Theme</label>
+        <div className="theme-range" data-value={theme}>
+          <div className="theme-ticks" aria-hidden="true"><span /><span /><span /></div>
+          <input
+            id={themeId}
+            type="range"
+            min="0"
+            max="2"
+            step="1"
+            value={themeIndex}
+            aria-valuetext={themeLabels[themeIndex]}
+            onChange={(event) => onThemeChange(themes[event.currentTarget.valueAsNumber])}
+          />
+        </div>
+        <div className="theme-options">
+          {themes.map((value, index) => (
+            <button
+              key={value}
+              type="button"
+              tabIndex={-1}
+              aria-pressed={theme === value}
+              onClick={() => onThemeChange(value)}
+            >
+              {themeLabels[index]}
+            </button>
+          ))}
+        </div>
+        <button className="account-sign-out" type="button" onClick={onSignOut}>Sign out</button>
+      </div>
     </div>
   );
 }
@@ -98,6 +150,57 @@ function IncidentTimeline({ activity = [] }) {
   );
 }
 
+function IncidentCard({ incident, isAdmin, filteredOut, onEdit, onDelete }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const severity = incident.severity.toLowerCase();
+  const status = incident.status.toLowerCase().replaceAll("_", " ");
+
+  return (
+    <article className="incident-card" data-expanded={expanded} data-filtered-out={filteredOut}>
+      <h3 className="incident-mobile-title">
+        <button
+          className="incident-summary"
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={() => setExpanded((previous) => !previous)}
+        >
+          <span className="incident-summary-text">
+            <span className="incident-summary-title">{incident.title}</span>
+            <span className="incident-summary-meta">
+              <span data-severity={severity}>{severity}</span>
+              <span aria-hidden="true">·</span>
+              <span>{status}</span>
+            </span>
+          </span>
+          <span className="incident-chevron" aria-hidden="true" />
+        </button>
+      </h3>
+      <div className="incident-content" id={detailsId}>
+        <div className="incident-info">
+          <h3 className="incident-desktop-title">{incident.title}</h3>
+          <p>{incident.description}</p>
+          <small>Owner: {incident.owner}</small>
+          <IncidentTimeline activity={incident.activity} />
+        </div>
+        <div className="incident-side">
+          <div className="incident-tags">
+            <span className={`tag severity-${severity}`}>{incident.severity}</span>
+            <span className="tag">{incident.status}</span>
+          </div>
+          {isAdmin && (
+            <div className="incident-actions">
+              <button className="edit-button" type="button" onClick={() => onEdit(incident)}>Edit</button>
+              <button className="delete-button" type="button" onClick={() => onDelete(incident)}>Delete</button>
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 async function getAccessToken() {
   const session = await fetchAuthSession();
 
@@ -136,6 +239,7 @@ function App() {
   const [password, setPassword] = useState("");
 
   const [incidents, setIncidents] = useState([]);
+  const [incidentFilter, setIncidentFilter] = useState("all");
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -293,6 +397,7 @@ function App() {
     setUser(null);
     setIsAdmin(false);
     setIncidents([]);
+    setIncidentFilter("all");
     setUsername("");
     setPassword("");
 
@@ -432,6 +537,7 @@ function App() {
         );
       }
 
+      if (!isEditing) setIncidentFilter("all");
       closeForm();
 
       await loadIncidents();
@@ -604,6 +710,13 @@ function App() {
         incident.status === "OPEN"
     ).length;
 
+  const filters = [
+    { value: "all", label: "All", count: incidents.length },
+    { value: "critical", label: "Critical", count: criticalCount },
+    { value: "open", label: "Open", count: openCount },
+  ];
+  const filterCount = filters.find((filter) => filter.value === incidentFilter).count;
+
   return (
     <div className="dashboard">
       <header className="topbar">
@@ -611,30 +724,23 @@ function App() {
           CloudOps
         </div>
 
-        <div className="header-right">
-          <span className="username">
-            {user.username}
-          </span>
-
-          <ThemePicker theme={theme} onChange={changeTheme} />
-
-          <button
-            className="logout-button"
-            onClick={handleLogout}
-          >
-            Logout
-          </button>
-        </div>
+        <AccountMenu
+          username={user.username}
+          theme={theme}
+          onThemeChange={changeTheme}
+          onSignOut={handleLogout}
+        />
       </header>
 
       <main className="dashboard-main">
         <div className="dashboard-heading">
           <div>
             <h1>
-              Incident Management Dashboard
+              <span className="desktop-title">Incident Management Dashboard</span>
+              <span className="mobile-title">Incidents</span>
             </h1>
 
-            <p>
+            <p className="dashboard-description">
               Monitor and manage
               operational incidents.
             </p>
@@ -642,16 +748,33 @@ function App() {
 
           <button
             className="primary-button new-button"
+            type="button"
             onClick={
               showForm
                 ? closeForm
                 : openCreateForm
             }
           >
-            {showForm
-              ? "Cancel"
-              : "+ New Incident"}
+            {showForm ? "Cancel" : (
+              <>
+                <span className="desktop-title">+ New Incident</span>
+                <span className="mobile-title">+ New</span>
+              </>
+            )}
           </button>
+        </div>
+
+        <div className="incident-filters" role="group" aria-label="Filter incidents">
+          {filters.map(({ value, label, count }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={incidentFilter === value}
+              onClick={() => setIncidentFilter(value)}
+            >
+              {label} {count}
+            </button>
+          ))}
         </div>
 
         {!isAdmin && (
@@ -877,74 +1000,24 @@ function App() {
               No incidents found.
             </p>
           ) : (
-            <div className="incident-list">
-              {incidents.map(
-                (incident) => (
-                  <article
-                    className="incident-card"
+            <>
+              {filterCount === 0 && <p className="empty-message filter-empty" role="status">No matching incidents.</p>}
+              <div className="incident-list">
+                {incidents.map((incident) => (
+                  <IncidentCard
                     key={incident.id}
-                  >
-                    <div className="incident-info">
-                      <h3>
-                        {incident.title}
-                      </h3>
-
-                      <p>
-                        {
-                          incident.description
-                        }
-                      </p>
-
-                      <small>
-                        Owner:{" "}
-                        {incident.owner}
-                      </small>
-                      <IncidentTimeline activity={incident.activity} />
-                    </div>
-
-                    <div className="incident-side">
-                      <div className="incident-tags">
-                        <span
-                          className={`tag severity-${incident.severity.toLowerCase()}`}
-                        >
-                          {incident.severity}
-                        </span>
-
-                        <span className="tag">
-                          {incident.status}
-                        </span>
-                      </div>
-
-                      {isAdmin && (
-                        <div className="incident-actions">
-                          <button
-                            className="edit-button"
-                            onClick={() =>
-                              openEditForm(
-                                incident
-                              )
-                            }
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            className="delete-button"
-                            onClick={() =>
-                              handleDeleteIncident(
-                                incident
-                              )
-                            }
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                )
-              )}
-            </div>
+                    incident={incident}
+                    isAdmin={isAdmin}
+                    filteredOut={
+                      (incidentFilter === "critical" && incident.severity !== "CRITICAL")
+                      || (incidentFilter === "open" && incident.status !== "OPEN")
+                    }
+                    onEdit={openEditForm}
+                    onDelete={handleDeleteIncident}
+                  />
+                ))}
+              </div>
+            </>
           )}
         </section>
       </main>
