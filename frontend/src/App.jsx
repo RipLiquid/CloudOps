@@ -9,6 +9,8 @@ import {
 
 import "./amplify";
 import "./App.css";
+import "./DashboardMotion.css";
+import { FeedbackToast, IncidentSkeleton } from "./DashboardFeedback";
 
 const themes = ["light", "dark", "oled"];
 const themeLabels = ["Light", "Dark", "OLED"];
@@ -75,7 +77,7 @@ function AccountMenu({ username, theme, onThemeChange, onSignOut }) {
         <span className="account-chevron" aria-hidden="true" />
         <span className="account-ellipsis" aria-hidden="true">•••</span>
       </button>
-      <div className="account-popover" id={panelId} hidden={!open}>
+      <div className="account-popover" id={panelId} hidden={!open} inert={!open}>
         <label className="theme-label" htmlFor={themeId}>Theme</label>
         <div className="theme-range" data-value={theme}>
           <div className="theme-ticks" aria-hidden="true"><span /><span /><span /></div>
@@ -150,14 +152,14 @@ function IncidentTimeline({ activity = [] }) {
   );
 }
 
-function IncidentCard({ incident, isAdmin, filteredOut, onEdit, onDelete }) {
+function IncidentCard({ incident, isAdmin, onEdit, onDelete }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const severity = incident.severity.toLowerCase();
   const status = incident.status.toLowerCase().replaceAll("_", " ");
 
   return (
-    <article className="incident-card" data-expanded={expanded} data-filtered-out={filteredOut}>
+    <article className="incident-card" data-expanded={expanded}>
       <h3 className="incident-mobile-title">
         <button
           className="incident-summary"
@@ -240,9 +242,16 @@ function App() {
 
   const [incidents, setIncidents] = useState([]);
   const [incidentFilter, setIncidentFilter] = useState("all");
+  const [incidentSearch, setIncidentSearch] = useState("");
+  const [incidentsLoading, setIncidentsLoading] = useState(false);
+  const incidentRequest = useRef(null);
+  const sessionVersion = useRef(0);
+  const searchRef = useRef(null);
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [signingIn, setSigningIn] = useState(false);
+  const [feedback, setFeedback] = useState(null);
   const [submitting, setSubmitting] =
     useState(false);
 
@@ -267,10 +276,20 @@ function App() {
     }
   }
 
-  const loadIncidents = useCallback(async () => {
-    try {
-      setError("");
+  function announce(message, celebrate = false) {
+    setFeedback((previous) => ({ id: (previous?.id ?? 0) + 1, message, celebrate }));
+  }
 
+  const dismissFeedback = useCallback(() => setFeedback(null), []);
+
+  const loadIncidents = useCallback(async () => {
+    incidentRequest.current?.abort();
+    const request = new AbortController();
+    incidentRequest.current = request;
+    setIncidentsLoading(true);
+    setError("");
+
+    try {
       const accessToken =
         await getAccessToken();
 
@@ -281,6 +300,7 @@ function App() {
             Authorization:
               `Bearer ${accessToken}`,
           },
+          signal: request.signal,
         }
       );
 
@@ -292,13 +312,17 @@ function App() {
 
       const data = await response.json();
 
-      setIncidents(data);
+      if (!request.signal.aborted) setIncidents(data);
     } catch (err) {
-      console.error(err);
-
-      setError(
-        "Unable to load incidents."
-      );
+      if (!request.signal.aborted) {
+        console.error(err);
+        setError("Unable to load incidents.");
+      }
+    } finally {
+      if (incidentRequest.current === request) {
+        incidentRequest.current = null;
+        setIncidentsLoading(false);
+      }
     }
   }, []);
 
@@ -314,8 +338,6 @@ function App() {
           return;
         }
 
-        setUser(currentUser);
-
         const adminAccess =
           await checkAdminAccess();
 
@@ -324,8 +346,8 @@ function App() {
         }
 
         setIsAdmin(adminAccess);
-
-        await loadIncidents();
+        setUser(currentUser);
+        void loadIncidents();
       } catch {
         if (!cancelled) {
           setUser(null);
@@ -342,6 +364,7 @@ function App() {
 
     return () => {
       cancelled = true;
+      incidentRequest.current?.abort();
     };
   }, [loadIncidents]);
 
@@ -349,7 +372,7 @@ function App() {
     event.preventDefault();
 
     setError("");
-    setLoading(true);
+    setSigningIn(true);
 
     try {
       const result = await signIn({
@@ -372,14 +395,12 @@ function App() {
       const currentUser =
         await getCurrentUser();
 
-      setUser(currentUser);
-
       const adminAccess =
         await checkAdminAccess();
 
       setIsAdmin(adminAccess);
-
-      await loadIncidents();
+      setUser(currentUser);
+      void loadIncidents();
     } catch {
       setUser(null);
       setIsAdmin(false);
@@ -387,17 +408,25 @@ function App() {
       setError("Unable to sign in. Check your credentials or try again later.");
     } finally {
       setPassword("");
-      setLoading(false);
+      setSigningIn(false);
     }
   }
 
   async function handleLogout() {
     await signOut();
 
+    sessionVersion.current += 1;
+    incidentRequest.current?.abort();
+    incidentRequest.current = null;
     setUser(null);
     setIsAdmin(false);
     setIncidents([]);
+    setIncidentsLoading(false);
     setIncidentFilter("all");
+    setIncidentSearch("");
+    setFeedback(null);
+    setError("");
+    setSubmitting(false);
     setUsername("");
     setPassword("");
 
@@ -449,7 +478,7 @@ function App() {
 
     window.scrollTo({
       top: 0,
-      behavior: "smooth",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   }
 
@@ -467,8 +496,10 @@ function App() {
   ) {
     event.preventDefault();
 
-    const isEditing =
-      editingIncident !== null;
+    const session = sessionVersion.current;
+    const isEditing = editingIncident !== null;
+    const resolved = isEditing
+      && editingIncident.status !== "RESOLVED" && incidentForm.status === "RESOLVED";
 
     if (isEditing && !isAdmin) {
       setError(
@@ -537,11 +568,17 @@ function App() {
         );
       }
 
-      if (!isEditing) setIncidentFilter("all");
+      if (session !== sessionVersion.current) return;
+      if (!isEditing) {
+        setIncidentFilter("all");
+        setIncidentSearch("");
+      }
       closeForm();
+      announce(resolved ? "Incident resolved" : isEditing ? "Incident updated" : "Incident created", resolved);
 
       await loadIncidents();
     } catch (err) {
+      if (session !== sessionVersion.current) return;
       console.error(err);
 
       setError(
@@ -553,7 +590,7 @@ function App() {
           )
       );
     } finally {
-      setSubmitting(false);
+      if (session === sessionVersion.current) setSubmitting(false);
     }
   }
 
@@ -577,6 +614,7 @@ function App() {
       return;
     }
 
+    const session = sessionVersion.current;
     setError("");
 
     try {
@@ -611,8 +649,11 @@ function App() {
         );
       }
 
+      if (session !== sessionVersion.current) return;
+      announce("Incident deleted");
       await loadIncidents();
     } catch (err) {
+      if (session !== sessionVersion.current) return;
       console.error(err);
 
       setError(
@@ -624,7 +665,8 @@ function App() {
 
   if (loading) {
     return (
-      <div className="center-screen">
+      <div className="center-screen startup-loading" role="status">
+        <span className="brand">CloudOps</span>
         <p>Loading CloudOps...</p>
       </div>
     );
@@ -689,8 +731,11 @@ function App() {
             <button
               className="primary-button"
               type="submit"
+              disabled={signingIn}
             >
-              Sign In
+              <span className="button-state" data-pending={signingIn} key={String(signingIn)}>
+                {signingIn ? "Signing in…" : "Sign In"}
+              </span>
             </button>
           </form>
         </div>
@@ -715,7 +760,14 @@ function App() {
     { value: "critical", label: "Critical", count: criticalCount },
     { value: "open", label: "Open", count: openCount },
   ];
-  const filterCount = filters.find((filter) => filter.value === incidentFilter).count;
+  const query = incidentSearch.trim().toLowerCase();
+  const visibleIncidents = incidents.filter((incident) => {
+    if (incidentFilter === "critical" && incident.severity !== "CRITICAL") return false;
+    if (incidentFilter === "open" && incident.status !== "OPEN") return false;
+    return !query || [incident.title, incident.description, incident.owner, incident.severity, incident.status]
+      .some((value) => (value ?? "").toLowerCase().includes(query));
+  });
+  const initialIncidentLoad = incidentsLoading && incidents.length === 0;
 
   return (
     <div className="dashboard">
@@ -736,7 +788,7 @@ function App() {
         <div className="dashboard-heading">
           <div>
             <h1>
-              <span className="desktop-title">Incident Management Dashboard</span>
+              <span className="desktop-title">Incident dashboard</span>
               <span className="mobile-title">Incidents</span>
             </h1>
 
@@ -749,18 +801,23 @@ function App() {
           <button
             className="primary-button new-button"
             type="button"
+            aria-expanded={showForm}
+            aria-controls={showForm ? "incident-form-panel" : undefined}
             onClick={
               showForm
                 ? closeForm
                 : openCreateForm
             }
           >
-            {showForm ? "Cancel" : (
-              <>
-                <span className="desktop-title">+ New Incident</span>
-                <span className="mobile-title">+ New</span>
-              </>
-            )}
+            <span className="composer-icon" aria-hidden="true" />
+            <span className="button-state" key={String(showForm)}>
+              {showForm ? "Cancel" : (
+                <>
+                  <span className="desktop-title">New incident</span>
+                  <span className="mobile-title">New</span>
+                </>
+              )}
+            </span>
           </button>
         </div>
 
@@ -772,7 +829,7 @@ function App() {
               aria-pressed={incidentFilter === value}
               onClick={() => setIncidentFilter(value)}
             >
-              {label} {count}
+              {label} <span className="filter-count" key={count}>{initialIncidentLoad ? "–" : count}</span>
             </button>
           ))}
         </div>
@@ -791,7 +848,7 @@ function App() {
         )}
 
         {showForm && (
-          <section className="create-panel">
+          <section className="create-panel" id="incident-form-panel">
             <h2>
               {editingIncident
                 ? "Edit Incident"
@@ -945,82 +1002,80 @@ function App() {
                   type="submit"
                   disabled={submitting}
                 >
-                  {submitting
-                    ? "Saving..."
-                    : editingIncident
-                      ? "Save Changes"
-                      : "Create Incident"}
+                  <span className="button-state" data-pending={submitting} key={String(submitting)}>
+                    {submitting ? "Saving…" : editingIncident ? "Save Changes" : "Create Incident"}
+                  </span>
                 </button>
               </div>
             </form>
           </section>
         )}
 
-        <section className="stats">
-          <div className="stat-card">
-            <span>
-              Total Incidents
-            </span>
-
-            <strong>
-              {incidents.length}
-            </strong>
-          </div>
-
-          <div className="stat-card">
-            <span>
-              Critical
-            </span>
-
-            <strong>
-              {criticalCount}
-            </strong>
-          </div>
-
-          <div className="stat-card">
-            <span>
-              Open
-            </span>
-
-            <strong>
-              {openCount}
-            </strong>
-          </div>
+        <section className="stats" aria-label="Filter incidents">
+          {filters.map(({ value, label, count }) => (
+            <button
+              className="stat-card"
+              data-stat={value}
+              key={value}
+              type="button"
+              aria-pressed={incidentFilter === value}
+              onClick={() => setIncidentFilter(value)}
+            >
+              <span className="stat-label">{value === "all" ? "Total incidents" : label}</span>
+              <strong key={initialIncidentLoad ? "loading" : count}>{initialIncidentLoad ? "–" : count}</strong>
+            </button>
+          ))}
         </section>
 
         <section className="incident-section">
           <div className="section-heading">
-            <h2>
-              Incidents
-            </h2>
+            <h2>Incident queue</h2>
+            <div className="incident-search">
+              <span className="search-icon" aria-hidden="true" />
+              <input
+                ref={searchRef}
+                type="search"
+                aria-label="Search incidents"
+                placeholder="Search incidents"
+                value={incidentSearch}
+                onChange={(event) => setIncidentSearch(event.currentTarget.value)}
+              />
+              <button
+                className="clear-search"
+                type="button"
+                aria-label="Clear incident search"
+                aria-hidden={!incidentSearch}
+                disabled={!incidentSearch}
+                onClick={() => {
+                  setIncidentSearch("");
+                  searchRef.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            </div>
           </div>
 
-          {incidents.length === 0 ? (
-            <p className="empty-message">
-              No incidents found.
+          {initialIncidentLoad ? <IncidentSkeleton /> : visibleIncidents.length === 0 ? (
+            <p className="empty-message" role="status">
+              {incidents.length === 0 ? "No incidents found." : "No matching incidents."}
             </p>
           ) : (
-            <>
-              {filterCount === 0 && <p className="empty-message filter-empty" role="status">No matching incidents.</p>}
-              <div className="incident-list">
-                {incidents.map((incident) => (
-                  <IncidentCard
-                    key={incident.id}
-                    incident={incident}
-                    isAdmin={isAdmin}
-                    filteredOut={
-                      (incidentFilter === "critical" && incident.severity !== "CRITICAL")
-                      || (incidentFilter === "open" && incident.status !== "OPEN")
-                    }
-                    onEdit={openEditForm}
-                    onDelete={handleDeleteIncident}
-                  />
-                ))}
-              </div>
-            </>
+            <div className="incident-list">
+              {visibleIncidents.map((incident) => (
+                <IncidentCard
+                  key={incident.id}
+                  incident={incident}
+                  isAdmin={isAdmin}
+                  onEdit={openEditForm}
+                  onDelete={handleDeleteIncident}
+                />
+              ))}
+            </div>
           )}
         </section>
       </main>
+      {feedback && <FeedbackToast key={feedback.id} {...feedback} onDismiss={dismissFeedback} />}
     </div>
   );
 }
